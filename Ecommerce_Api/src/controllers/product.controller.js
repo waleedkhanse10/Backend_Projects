@@ -2,6 +2,8 @@ import { Product } from "../models/product.model.js"
 import { asyncHandler } from "../utils/asyncHandler.js"
 import { ApiError } from "../utils/apiError.js"
 import mongoose from "mongoose";
+import { uploadOnCloudinary } from "../utils/cloudinary.js"
+import fs from "fs"
 
 const createProduct = asyncHandler(async (req, res) => {
     const { name, description, price, stock, category } = req.body;
@@ -145,11 +147,48 @@ const updateProduct = asyncHandler(async (req, res) => {
     })
 })
 
+const updateProductImage = asyncHandler(async (req, res) => {
+    if (!req.file) {
+        throw new ApiError(400, "file not found")
+    }
+
+    const { id } = req.params
+
+    if (!mongoose.isValidObjectId(id)) {
+        fs.unlinkSync(req.file.path)
+        throw new ApiError(400, "Id is invalid")
+    }
+
+    const product = await Product.findById(id)
+
+    if (!product) {
+        fs.unlinkSync(req.file.path)
+        throw new ApiError(404, "Product not found")
+    }
+
+    const result = await uploadOnCloudinary(req.file.path)
+
+    if (result === null) {
+        throw new ApiError(500, "Image upload failed")
+    }
+
+    product.image = result.secure_url
+
+    await product.save()
+
+    return res.status(200).json({
+        success: true,
+        message: "Image upload successfully",
+        data: result.secure_url
+    })
+})
+
 
 export {
     createProduct,
     getProducts,
     getProductById,
     deleteProduct,
-    updateProduct
+    updateProduct,
+    updateProductImage
 }

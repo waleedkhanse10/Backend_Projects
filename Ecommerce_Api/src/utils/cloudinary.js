@@ -9,12 +9,13 @@ cloudinary.config({
 
 const uploadOnCloudinary = async (localFilePath) => {
     if (!localFilePath) return null
+
     try {
         return await cloudinary.uploader.upload(localFilePath, { resource_type: "image" })
 
     } catch (error) {
         return null
-        
+
     } finally {
         if (fs.existsSync(localFilePath)) fs.unlinkSync(localFilePath)
     }
