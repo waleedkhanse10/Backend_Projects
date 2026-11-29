@@ -116,7 +116,56 @@ const cancelOrder = asyncHandler(async (req, res) => {
     })
 })
 
+const getMyOrders = asyncHandler(async (req, res) => {
+    const orders = await Order.find(
+        {
+            user: req.user._id
+        }
+    )
+        .sort(
+            {
+                createdAt: -1
+            }
+        )
+
+    return res.status(200).json({
+        success: true,
+        message: "Orders fetched successfully",
+        data: orders
+    })
+})
+
+const getOrderById = asyncHandler(async (req, res) => {
+    const { id } = req.params
+
+    if (!mongoose.isValidObjectId(id)) {
+        throw new ApiError(400, "Invalid order id")
+    }
+
+    const order = await Order.findById(id);
+
+    if (!order) {
+        throw new ApiError(404, "Order not found")
+    }
+
+    const isOwner = order.user.toString() === req.user._id.toString()
+    const isAdminUser = req.user.role === 'admin'
+
+    if (!isOwner && !isAdminUser) {
+        throw new ApiError(403, "Not authorized")
+    }
+
+    return res.status(200).json({
+        success: true,
+        message: "Order fetched successfully", 
+        data: order
+    })
+})
+
+
 export {
     createOrder,
-    cancelOrder
+    cancelOrder,
+    getMyOrders,
+    getOrderById
 }
