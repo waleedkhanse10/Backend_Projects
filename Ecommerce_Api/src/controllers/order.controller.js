@@ -157,15 +157,93 @@ const getOrderById = asyncHandler(async (req, res) => {
 
     return res.status(200).json({
         success: true,
-        message: "Order fetched successfully", 
+        message: "Order fetched successfully",
         data: order
     })
 })
 
+const getAllOrders = asyncHandler(async (req, res) => {
+    const status = String(req.query.status || "");
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 10));
+    const skip = (page - 1) * limit;
+
+    const validStatuses = ["pending", "shipped", "delivered", "cancelled"]
+
+    if (status && !validStatuses.includes(status)) {
+        throw new ApiError(400, "Invalid status")
+    }
+
+    const filter = {}
+
+    if (status) {
+        filter.status = status
+    }
+
+    const total = await Order.countDocuments(filter)
+
+    const orders = await Order.find(filter)
+        .populate("user", "name email")
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+
+    const totalPages = Math.ceil(total / limit)
+
+    return res.status(200).json({
+        success: true,
+        message: "Orders fetched successfully",
+        page,
+        limit,
+        total,
+        totalPages,
+        data: orders
+    })
+})
+
+const updateOrderStatus = asyncHandler(async (req, res) => {
+    const { id } = req.params
+
+    if (!mongoose.isValidObjectId(id)) {
+        throw new ApiError(400, "Invalid order id")
+    }
+
+    const status = String(req.body.status || "")
+    const validStatuses = ["pending", "shipped", "delivered", "cancelled"]
+
+    if (!validStatuses.includes(status)) {
+        throw new ApiError(400, "Invalid status")
+    }
+
+    const order = await Order.findById(id)
+
+    if (!order) {
+        throw new ApiError(404, "Order not found")
+    }
+
+    if (order.status === "cancelled" || order.status === "delivered") {
+        throw new ApiError(400, "Cannot change a cancelled or delivered order")
+    }
+
+    if (status === "cancelled") {
+        throw new ApiError(400, "Use the cancel endpoint")
+    }
+
+    order.status = status
+    await order.save()
+
+    return res.status(200).json({
+        success: true,
+        message: "Order status updated successfully",
+        data: order
+    })
+})
 
 export {
     createOrder,
     cancelOrder,
     getMyOrders,
-    getOrderById
+    getOrderById,
+    getAllOrders,
+    updateOrderStatus
 }
